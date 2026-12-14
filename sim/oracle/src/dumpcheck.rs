@@ -25,7 +25,7 @@ use sim::data::Booster;
 use sim::dump::DumpError;
 use sim::game::{Areas, Flow, Game, PackSlot, Phase, State};
 use sim::rng::Xorshift;
-use sim::{AnyCard, CardLike, Kind};
+use sim::{CardLike, Kind};
 
 use crate::canon::{self, Diff};
 use crate::command::Command;
@@ -248,9 +248,6 @@ pub fn part_diffs(imported: &Game, lockstep: &Game) -> Vec<String> {
 /// A copy of `g`, its derived joker values refreshed, without what a dump
 /// cannot hold and does not matter at a decision point:
 ///
-/// * whether a playing card was added to the deck: the engines mark it on
-///   different paths, and only a Negative edition's slot reads it, an
-///   edition no playing card gets in a run;
 /// * the joker and consumable areas' `real` limits: only the hand changes
 ///   size, the game sets their limits directly;
 /// * whether the blind triggered: the game's value is its warning for the
@@ -264,20 +261,6 @@ pub fn part_diffs(imported: &Game, lockstep: &Game) -> Vec<String> {
 fn excused(g: &Game) -> Game {
 	let mut g = g.clone();
 	g.update_derived();
-	let a = &mut g.areas;
-	for c in a
-		.deck
-		.iter_mut()
-		.chain(&mut a.hand.cards)
-		.chain(&mut a.discard)
-	{
-		c.core.added_to_deck = false;
-	}
-	for c in a.shop_jokers.iter_mut().chain(&mut a.pack_cards) {
-		if let AnyCard::Playing(c) = c {
-			c.core.added_to_deck = false;
-		}
-	}
 	g.areas.limits.jokers.real = 0.0;
 	g.areas.limits.consumables.real = 0.0;
 	g.blind.triggered = false;

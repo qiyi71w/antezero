@@ -80,6 +80,7 @@ fn lua_card(out: &mut Canon, p: &str, c: &Value, area: CanonArea) {
 			format!("{p}.played_this_ante"),
 			ab["played_this_ante"].flag().to_string(),
 		);
+		out.insert(format!("{p}.added"), c["added_to_deck"].flag().to_string());
 	}
 	if set == "Joker" {
 		out.insert(format!("{p}.debuff"), c["debuff"].flag().to_string());

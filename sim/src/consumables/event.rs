@@ -405,7 +405,7 @@ fn create_spectral_cards(g: &mut Game, which: SpectralCreate) {
 			}
 		};
 		let e = POOL[g.rng.element_str("spe_card", POOL.len())];
-		let mut c = flow::make_playing_card(
+		let c = flow::make_playing_card(
 			&mut g.areas,
 			g.run.hands_played,
 			g.shop.discount_percent,
@@ -413,7 +413,8 @@ fn create_spectral_cards(g: &mut Game, which: SpectralCreate) {
 			rank,
 			e,
 		);
-		flow::add_to_deck(g, &mut c);
+		// `create_playing_card` does not add the card to the deck: when it is
+		// destroyed, `remove_from_deck` leaves the debuffs alone.
 		g.events.materialize(1.0);
 		g.areas.hand.cards.push(c);
 	}

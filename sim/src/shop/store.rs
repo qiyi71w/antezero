@@ -5,7 +5,7 @@ use super::packs;
 use super::state::{BOOSTER_SLOTS, PackSlot, Rate, Shop, ShopEvent, UsedCard};
 use super::voucher::redeem;
 use crate::card::{AnyCard, Card, CardLike, CardMask, Consumable, Kind};
-use crate::data::{BlindKind, Booster, Edition, Enhancement, Tarot, Voucher};
+use crate::data::{BlindKind, Booster, Edition, Enhancement, Spectral, Tarot, Voucher};
 use crate::event::{Blocks, EditionTiming, Event, EventQueue, Trigger};
 use crate::flow::Pricing;
 use crate::game::{Area, Areas, Blind, CardSet, Flow, Game, State};
@@ -317,6 +317,17 @@ pub(crate) fn do_end_shop(g: &mut Game) {
 /// `G.FUNCS.use_card` for a card already removed from `area`, with the
 /// hand cards `highlighted`.
 pub(crate) fn use_card(g: &mut Game, card: AnyCard, area: Option<Area>, highlighted: CardMask) {
+	// `Card:check_use`: Ankh without a free joker slot is not used, and a
+	// card bought to be used at once is lost with its price. The event gives
+	// the use button back.
+	if card
+		.as_card()
+		.is_some_and(|c| c.kind == Kind::Spectral(Spectral::Ankh))
+		&& !g.areas.joker_room()
+	{
+		g.events.push(Event::Wait);
+		return;
+	}
 	let prev = g.flow.state;
 	if !g.flow.state.is_pack() {
 		g.flow.state = State::PlayTarot;

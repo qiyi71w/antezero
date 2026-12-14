@@ -319,6 +319,7 @@ fn sim_playing_card(out: &mut Canon, p: &str, c: &PlayingCard, area: CanonArea) 
 		format!("{p}.played_this_ante"),
 		c.played_this_ante.to_string(),
 	);
+	out.insert(format!("{p}.added"), c.core.added_to_deck.to_string());
 }
 
 fn sim_card(out: &mut Canon, p: &str, c: &Card, area: CanonArea) {

@@ -68,7 +68,9 @@ fn consumable_usable(
 		return false;
 	}
 	// Ankh refuses to resolve with a full joker area (`Card:check_use`).
-	if kind == Kind::Spectral(Spectral::Ankh) && !areas.joker_room() {
+	// Buying and using it at once is still possible: the game takes the card
+	// and its price first, then refuses (see `shop::use_card`).
+	if kind == Kind::Spectral(Spectral::Ankh) && area != Area::ShopJokers && !areas.joker_room() {
 		return false;
 	}
 	// Only send targets to consumables that use them (extra highlighted

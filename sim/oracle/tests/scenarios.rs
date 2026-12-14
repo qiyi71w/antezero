@@ -636,3 +636,54 @@ fn the_held_cards_close_up_when_a_card_leaves_the_highlight_list() {
 	act_on_highlights(&mut b, bell::use_first(&[]));
 	assert_eq!(highlights(&b.g.areas.hand.cards), copies);
 }
+
+/// Cryptid's copies are added to the deck, Familiar's cards are not
+/// (`create_playing_card`): destroying a copy refreshes the debuffs,
+/// destroying one of Familiar's cards does not.
+#[test]
+#[ignore = "needs the game's lua51.dll; run with --include-ignored"]
+fn familiar_cards_are_not_added_to_the_deck() {
+	let mut b = Both::start(red_white(&quiet_seed()));
+	for command in bell::approach(&[CRYPTID, FAMILIAR, Consumable::Tarot(Tarot::HangedMan)]) {
+		b.run(command);
+	}
+	b.act(bell::use_first(&[0]));
+	b.act(bell::use_first(&[]));
+	let hand = &b.g.areas.hand.cards;
+	let copy = hand
+		.iter()
+		.position(|c| c.core.added_to_deck)
+		.expect("a copy is left");
+	let created = hand.len() - 1;
+	assert!(!hand[created].core.added_to_deck);
+	b.act(bell::use_first(&[copy, created]));
+}
+
+/// Ankh bought and used at once with a full joker area: the game takes the
+/// card and its price, then refuses to use it (`Card:check_use`).
+#[test]
+#[ignore = "needs the game's lua51.dll; run with --include-ignored"]
+fn ankh_bought_and_used_with_a_full_joker_area_is_lost() {
+	let mut b = Both::start(red_white(&quiet_seed()));
+	for _ in 0..5 {
+		b.inject(Inject::joker(Joker::Joker));
+	}
+	b.act(Action::SelectBlind);
+	assert!(b.win_round(), "five jokers win the first round");
+	b.act(Action::CashOut);
+	b.o.exec(
+		"G.shop_jokers:emplace(create_card('Spectral', G.shop_jokers, nil, nil, nil, nil, 'c_ankh'))
+		H.settle()",
+	)
+	.expect("the game puts an Ankh in the shop");
+	b.g = b.dumped();
+	let ankh = b.g.areas.shop_jokers.len() - 1;
+	let dollars = b.g.run.dollars;
+	b.act(Action::BuyAndUse {
+		index: u8::try_from(ankh).expect("a shop index fits a byte"),
+		targets: CardMask::EMPTY,
+	});
+	assert_eq!(b.g.areas.shop_jokers.len(), ankh, "the Ankh is gone");
+	assert!(b.g.run.dollars < dollars, "its price is paid");
+	assert_eq!(b.g.areas.jokers.len(), 5, "no joker is destroyed");
+}
