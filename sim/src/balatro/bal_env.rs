@@ -15,24 +15,12 @@ use super::obs::{DeckRows, write_hand_ctx, write_obs, write_obs_selection};
 use super::order_mask::order_may_matter;
 use super::rewards::{Rewards, Tally, lose_partial, pay_chips, win_reward};
 use super::script::{Header, Recorder, StartPoint, Step, skip_refused};
+use super::seed::seed_from_index;
 use crate::actions::Action;
 use crate::card::{CardMask, Kind, PlayingCard};
 use crate::data::{Back, Tarot};
 use crate::game::{Game, Phase, State};
-use crate::{SEED_CHARS, Stake, num};
-
-fn seed_from_index(i: u64) -> String {
-	let mut x = i
-		.wrapping_mul(0x9e37_79b9_7f4a_7c15)
-		.wrapping_add(0x632b_e59b_d9b4_e019);
-	let mut s = String::with_capacity(8);
-	for _ in 0..8 {
-		x ^= x >> 29;
-		x = x.wrapping_mul(0xbf58_476d_1ce4_e5b9);
-		s.push(char::from(SEED_CHARS[num::pick(x >> 32, SEED_CHARS.len())]));
-	}
-	s
-}
+use crate::{Stake, num};
 
 /// One environment: a game, and the rewards and the episode around it.
 #[derive(Debug)]
@@ -118,8 +106,8 @@ impl BalEnv {
 		Ok(env)
 	}
 
-	/// [`reset`](Self::reset) with the seed that `RLBalatro` derives from
-	/// `seed_index`: eight seed characters.
+	/// [`reset`](Self::reset) with the training seed that
+	/// [`seed_from_index`](super::seed_from_index) derives from `seed_index`.
 	pub fn reset_index(&mut self, seed_index: u64) {
 		self.reset(&seed_from_index(seed_index));
 	}

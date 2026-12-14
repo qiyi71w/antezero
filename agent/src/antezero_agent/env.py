@@ -314,8 +314,15 @@ def env_kwargs(cfg):
     return options
 
 
+def seed_start(seed):
+    """The first seed index of the training envs of a run with seed `seed` (cfg.seed): seed * 1e9. Each step takes
+    the next num_envs indices, and a game an env starts plays the training seed that
+    antezero_sim.balatro_seed_from_index derives from its index."""
+    return seed * 1_000_000_000
+
+
 def make_vec_env(cfg):
-    """The training envs of a run (a Config): cfg.num_envs games, game seeds from cfg.seed * 1e9 on."""
+    """The training envs of a run (a Config): cfg.num_envs games, seed indices from seed_start(cfg.seed) on."""
     return BalatroVecEnv(cfg.num_envs, deck=cfg.deck, stake=cfg.stake, threads=cfg.env_threads,
-                         seed_start=cfg.seed * 1_000_000_000,
+                         seed_start=seed_start(cfg.seed),
                          **env_kwargs(dataclasses.asdict(cfg)))

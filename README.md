@@ -11,6 +11,26 @@ Not affiliated with LocalThunk or Playstack. You need your own copy of the
 game. Download the trained model from the
 [releases page](https://github.com/namecallfilter/antezero/releases/latest).
 
+## About this fork
+
+This fork of [namecallfilter/antezero](https://github.com/namecallfilter/antezero)
+is the simulator and trainer of
+[JimboMind](https://github.com/qiyi71w/JimboMind). It starts from upstream
+commit `4475dad` and changes how training games get their seeds: a seed index
+(what the training envs count through) now always maps to a training seed.
+Seeds whose SHA-256 (of their UTF-8 bytes) starts with a byte below `0x10`,
+about 1 in 16, are held out for evaluation. The training configs are
+unchanged. A seed passed as a string is played as given, and a start point
+replayed with `start_reseed: false` keeps the seed of its recording.
+
+- `antezero_sim.balatro_seed_from_index(i)` is the seed that index `i` starts.
+  For about 15 in 16 indices it is upstream's seed; for the others it is the
+  next block of eight characters in the same derivation that is a training
+  seed.
+- `python -m antezero_agent.train_seeds out.json [--seed S] [--count N]`
+  writes the seeds of the first `N` indices of a run with `seed: S` as a
+  versioned sample.
+
 ## Watch it play
 
 Needs [Balatro](https://store.steampowered.com/app/2379780/Balatro/) on

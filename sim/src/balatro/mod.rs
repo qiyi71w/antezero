@@ -16,6 +16,7 @@ mod obs;
 mod order_mask;
 mod rewards;
 mod script;
+mod seed;
 
 pub use self::action_ids::*;
 pub use self::bal_config::{BalConfig, ConfigError};
@@ -27,3 +28,4 @@ pub use self::ids::{jokers_by_key, vouchers_by_key};
 pub use self::legal::SelSpec;
 pub use self::obs::{HCTX_FORCED, OBS_GROUPS, OBS_SIZE, ObsGroup, SEL_F};
 pub use self::script::{Refusal, ScriptError, StartPoint, is_script_seed, load_starts};
+pub use self::seed::{is_training_seed, seed_from_index};

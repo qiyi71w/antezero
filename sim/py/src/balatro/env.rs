@@ -8,12 +8,21 @@ use pyo3::prelude::*;
 use pyo3::pybacked::PyBackedStr;
 use pyo3::types::PyDict;
 use sim::MAX_SEED_LEN;
-use sim::balatro::{BalConfig, BalEnv, ConfigError, is_script_seed};
+use sim::balatro::{self, BalConfig, BalEnv, ConfigError, is_script_seed};
 
 use super::outputs::Outputs;
 use super::start_pool::{PyStartPool, deck_stats_dict, start_point};
 use super::step_info::step_info_to_dict;
 use crate::args::{parse_back, parse_deck, parse_stake};
+
+/// The seed of the new run that seed index `index` starts in
+/// `BalatroCoreEnv.reset_into` and `BalatroCoreVecEnv`: eight seed
+/// characters, always a training seed (the first byte of the SHA-256 of the
+/// seed's UTF-8 bytes is 0x10 or more).
+#[pyfunction]
+pub(crate) fn balatro_seed_from_index(index: u64) -> String {
+	balatro::seed_from_index(index)
+}
 
 /// The options of a `BalatroCoreEnv` given as the keyword arguments
 /// `options`, [`BalConfig::default`]'s for the others.
@@ -162,11 +171,11 @@ impl PyBalatroEnv {
 
 	/// Starts a game and writes the five arrays: the start point set with
 	/// `set_start`, or a new run. Exactly one of `seed_index` and `seed_str`
-	/// is given, the other is `None`: the seed, or the index a seed is
-	/// derived from. Raises `ValueError`, and starts nothing, for both or
-	/// neither, for a seed that a script header cannot hold (empty, longer
-	/// than 32 bytes, or with whitespace or `#`) or for an array of the wrong
-	/// shape or not C-contiguous.
+	/// is given, the other is `None`: the seed, or the index a training seed
+	/// is derived from (see `balatro_seed_from_index`). Raises `ValueError`,
+	/// and starts nothing, for both or neither, for a seed that a script
+	/// header cannot hold (empty, longer than 32 bytes, or with whitespace or
+	/// `#`) or for an array of the wrong shape or not C-contiguous.
 	#[expect(
 		clippy::too_many_arguments,
 		reason = "PyO3 method takes all 5 preallocated observation/mask arrays in one call"

@@ -8,7 +8,7 @@ mod start_pool;
 mod step_info;
 mod vec_env;
 
-pub(crate) use env::PyBalatroEnv;
+pub(crate) use env::{PyBalatroEnv, balatro_seed_from_index};
 pub(crate) use layout::{
 	balatro_hands, balatro_joker_keys, balatro_obs_layout, balatro_straight_lut,
 	balatro_voucher_keys,
