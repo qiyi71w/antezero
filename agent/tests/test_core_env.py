@@ -63,6 +63,23 @@ def test_a_recorded_core_env_game_replays_to_the_same_state():
     assert len(pool) == 3
 
 
+def test_resampling_the_hidden_state_keeps_what_the_env_shows_and_a_game_copy_is_a_copy():
+    env = az.BalatroCoreEnv(obs_hide_face_down=True)
+    arrays = core_env_arrays()
+    env.reset_into(None, "RESAMPLE", *arrays)
+    assert not env.step_into(SELECT_BLIND, [], *arrays)["illegal"]
+    shown = [a.copy() for a in arrays]
+    dump = env.game().state_json()
+
+    copy = env.game()
+    copy.step("discard 1")
+    assert env.game().state_json() == dump
+
+    env.resample_hidden_into("OTHER", *arrays)
+    assert all(np.array_equal(a, b) for a, b in zip(shown, arrays))
+    assert json.loads(env.game().state_json())["deck"] != json.loads(dump)["deck"]
+
+
 def test_the_balatro_core_env_runs_a_seeded_game():
     assert GROUPS and OBS_SIZE > 0
     assert len(az.balatro_hands()) == 12

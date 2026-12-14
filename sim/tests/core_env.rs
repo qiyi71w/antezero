@@ -235,6 +235,37 @@ fn hiding_face_down_cards_shows_the_same_whichever_unseen_card_is_in_the_hand() 
 	);
 }
 
+#[test]
+fn resampling_the_hidden_state_deals_the_unseen_cards_anew_and_shows_the_same() {
+	let mut game = first_round("RESAMPLE");
+	for card in &mut game.areas.hand.cards[..2] {
+		(card.core.face_down, card.wheel_flipped) = (true, true);
+	}
+	let cfg = BalConfig {
+		hide_face_down: true,
+		..BalConfig::default()
+	};
+	let mut env = env_at(game, cfg);
+	let unseen = |env: &BalEnv| -> Vec<u32> {
+		let areas = &env.game().areas;
+		let face_down = &areas.hand.cards[..2];
+		areas
+			.deck
+			.iter()
+			.chain(face_down)
+			.map(|card| card.core.id)
+			.collect()
+	};
+	let (shown_before, unseen_before) = (see(&mut env), unseen(&env));
+
+	env.resample_hidden("OTHER");
+	assert!(
+		unseen(&env) != unseen_before,
+		"the draw pile and the face-down cards are dealt anew"
+	);
+	assert!(see(&mut env) == shown_before, "the env shows the same");
+}
+
 /// Where the observation's rows of the hand cards start, how many they are
 /// and how long each is.
 fn hand_rows() -> (usize, usize, usize) {

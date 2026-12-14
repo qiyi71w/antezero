@@ -224,6 +224,19 @@ impl BalEnv {
 		&self.g
 	}
 
+	/// Resamples what a player cannot know of the game (see
+	/// [`Game::resample_hidden`]): the order of the draw pile, the face-down
+	/// cards, the future random outcomes and an unseen voucher. The episode's
+	/// steps and rewards so far are kept. With
+	/// [`BalConfig::hide_face_down`], what [`write_all_obs`](Self::write_all_obs)
+	/// writes should not change; a hidden-information check compares it.
+	/// [`script`](Self::script) no longer replays to the game afterwards.
+	pub fn resample_hidden(&mut self, seed: &str) {
+		self.g.resample_hidden(seed);
+		self.refresh_core();
+		self.legal = self.legality().mask();
+	}
+
 	/// The rule that [`step_select`](Self::step_select) checks every pick
 	/// of selection verb `v` with.
 	///

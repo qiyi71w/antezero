@@ -14,6 +14,7 @@ use super::outputs::Outputs;
 use super::start_pool::{PyStartPool, deck_stats_dict, start_point};
 use super::step_info::step_info_to_dict;
 use crate::args::{parse_back, parse_deck, parse_stake};
+use crate::game::Game;
 
 /// The seed of the new run that seed index `index` starts in
 /// `BalatroCoreEnv.reset_into` and `BalatroCoreVecEnv`: eight seed
@@ -251,6 +252,37 @@ impl PyBalatroEnv {
 		let info = self.env.step_select(action, &picks);
 		buffers.write(&mut self.env);
 		step_info_to_dict(py, &info)
+	}
+
+	/// Resamples what a player cannot know of the game (`Game.resample_hidden`:
+	/// the order of the draw pile, the face-down cards, the future random
+	/// outcomes, an unseen voucher) from `seed` and writes the five arrays,
+	/// as `step_into` does. The episode's steps and rewards so far are kept.
+	/// With `obs_hide_face_down`, the arrays should not change: a
+	/// hidden-information check compares them. `script` no longer replays to
+	/// the game afterwards. Raises `ValueError`, and resamples nothing, for
+	/// an array of the wrong shape or not C-contiguous.
+	#[expect(
+		clippy::too_many_arguments,
+		reason = "one Python call passes the seed and the five output arrays"
+	)]
+	fn resample_hidden_into<'py>(
+		&mut self, py: Python<'py>, seed: &str, obs: &Bound<'py, PyArrayDyn<f32>>,
+		sel: &Bound<'py, PyArrayDyn<f32>>, mask: &Bound<'py, PyArrayDyn<u8>>,
+		specs: &Bound<'py, PyArrayDyn<i32>>, hctx: &Bound<'py, PyArrayDyn<i32>>,
+	) -> PyResult<()> {
+		let mut out = Outputs::borrow(py, &[], obs, sel, mask, specs, hctx)?;
+		let buffers = out.buffers()?;
+		self.env.resample_hidden(seed);
+		buffers.write(&mut self.env);
+		Ok(())
+	}
+
+	/// A copy of the game being played, as a `Game`: its state dump
+	/// (`state_json`), its legal action codes and so on. Changing the copy
+	/// leaves the environment as it is.
+	fn game(&self) -> Game {
+		Game::from(self.env.game().clone())
 	}
 
 	/// Sets the deck and the stake of the new runs that later resets start.

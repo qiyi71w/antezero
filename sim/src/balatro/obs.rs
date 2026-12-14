@@ -419,9 +419,12 @@ fn write_scalars(g: &Game, s: &mut [f32]) {
 	s[40] = num::feat(g.shop.discount_percent);
 	s[41] = num::feat(g.run.interest_amount);
 	s[42] = f32::from(num::byte(g.round.most_played_hand.index()));
+	// The ante's voucher, once a shop has shown it: before that the player
+	// cannot know it (`resample_hidden` rolls it anew).
 	s[43] = g
 		.shop
 		.voucher
+		.filter(|_| g.shop.voucher_seen)
 		.map_or(0.0, |v| f32::from(center_id(Center::Voucher(v)) + 1));
 	s[44] = num::feat(g.run.hands_played);
 	s[45] = f32::from(g.run.won);

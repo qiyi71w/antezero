@@ -30,6 +30,16 @@ replayed with `start_reseed: false` keeps the seed of its recording.
 - `python -m antezero_agent.train_seeds out.json [--seed S] [--count N]`
   writes the seeds of the first `N` indices of a run with `seed: S` as a
   versioned sample.
+- `BalatroCoreEnv.game()` is a copy of the game being played, as a `Game`
+  (its `state_json`, `legal_codes` and so on), for a projection of what the
+  player can see.
+- `BalatroCoreEnv.resample_hidden_into(seed, obs, sel, mask, specs, hctx)`
+  resamples what a player cannot know (`Game.resample_hidden`) in place and
+  writes the five arrays again, for hidden-information checks: with
+  `obs_hide_face_down` they should not change.
+- The `BalatroCoreEnv` observation shows the ante's voucher only once a shop
+  has shown it (upstream showed it from the start of the ante, before the
+  player can know it), as the learning observation of `Game.encode` does.
 
 ## Watch it play
 
