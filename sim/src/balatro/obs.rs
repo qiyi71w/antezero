@@ -271,6 +271,13 @@ impl<'a> Unwritten<'a> {
 	}
 }
 
+/// The rank and suit ids a card shows: none for a Stone card, whose rank and
+/// suit do not show (Marble Joker deals one with a random rank and suit the
+/// player never sees).
+fn shown_pips(c: &PlayingCard) -> Option<(u8, u8)> {
+	(!c.is_stone() || c.vampired).then(|| (c.rank.id(), suit_id(c.suit)))
+}
+
 fn playing_card_features(c: &PlayingCard, f: &mut [f32; CARD_F], x: &ObsCtx, zone: PlayingZone) {
 	let is_deck = zone == PlayingZone::Deck;
 	let pack_area = zone == PlayingZone::Pack;
@@ -281,10 +288,12 @@ fn playing_card_features(c: &PlayingCard, f: &mut [f32; CARD_F], x: &ObsCtx, zon
 		return;
 	}
 	let cid = center_id(c.center());
+	let pips = shown_pips(c);
+	let (rank, suit) = pips.unwrap_or((0, 0));
 	f[0] = 1.0;
 	f[1] = f32::from(cid + 1);
-	f[2] = f32::from(c.rank.id());
-	f[3] = f32::from(suit_id(c.suit));
+	f[2] = f32::from(rank);
+	f[3] = f32::from(suit);
 	f[4] = f32::from(Edition::id(c.core.edition));
 	f[5] = f32::from(Seal::id(c.seal));
 	f[6] = f32::from(c.core.debuff && !pack_area);
@@ -297,14 +306,18 @@ fn playing_card_features(c: &PlayingCard, f: &mut [f32; CARD_F], x: &ObsCtx, zon
 	};
 	f[14] = num::feat(c.enhancement.mult());
 	f[15] = num::feat(c.enhancement.x_mult());
-	f[16] = num::feat(c.rank.nominal() + c.enhancement.bonus() + c.perma_bonus);
+	let nominal = if pips.is_some() {
+		c.rank.nominal()
+	} else {
+		0.0
+	};
+	f[16] = num::feat(nominal + c.enhancement.bonus() + c.perma_bonus);
 	if c.enhancement == Enhancement::Glass {
 		f[17] = 4.0;
 	}
 	f[19] = num::feat(f64::from(c.times_played));
-	let stone = c.is_stone();
-	let ranked = !stone || c.vampired;
-	let id = if ranked { c.rank.id() } else { 0 };
+	let ranked = pips.is_some();
+	let id = rank;
 	f[24] = f32::from(!c.core.debuff && (matches!(id, 11..=13) || x.pareidolia));
 	let mut su = [false; 4];
 	for (q, s) in Suit::ALL.into_iter().enumerate() {
@@ -621,8 +634,9 @@ fn write_deck(
 	rows.clear();
 	order.clear();
 	let mut push = |c: &PlayingCard| {
-		let key = (u32::from(c.rank.id() + 1) << 24)
-			| (u32::from(suit_id(c.suit)) << 16)
+		let (rank, suit) = shown_pips(c).unwrap_or((0, 0));
+		let key = (u32::from(rank + 1) << 24)
+			| (u32::from(suit) << 16)
 			| u32::from(center_id(c.center()) + 1);
 		let mut row = [0.0; CARD_F];
 		playing_card_features(c, &mut row, ox_open, PlayingZone::Deck);

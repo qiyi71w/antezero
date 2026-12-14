@@ -10,7 +10,7 @@ use sim::balatro::{
 	N_ACTIONS, N_SEL_VERBS, OBS_GROUPS, OBS_SIZE, SEL_F, SPEC_WIDTH, SelSpec, StartPoint,
 	deck_metrics, sel_verb_index,
 };
-use sim::data::{Back, BlindKind, HandType, Joker, Rank, Seal, Suit};
+use sim::data::{Back, BlindKind, Enhancement, HandType, Joker, Rank, Seal, Suit};
 use sim::hand_eval::{self, EvalFlags};
 use sim::inject::Inject;
 use sim::rng::Xorshift;
@@ -264,6 +264,50 @@ fn resampling_the_hidden_state_deals_the_unseen_cards_anew_and_shows_the_same() 
 		"the draw pile and the face-down cards are dealt anew"
 	);
 	assert!(see(&mut env) == shown_before, "the env shows the same");
+}
+
+/// A first round with a Stone card of `rank` and `suit` in the hand and one
+/// in the draw pile.
+fn with_stones(rank: Rank, suit: Suit) -> Game {
+	let mut game = first_round("STONES");
+	let areas = &mut game.areas;
+	for card in [&mut areas.hand.cards[0], &mut areas.deck[0]] {
+		card.enhancement = Enhancement::Stone;
+		(card.rank, card.suit) = (rank, suit);
+	}
+	game
+}
+
+#[test]
+fn a_stone_card_shows_neither_the_rank_nor_the_suit_it_was_dealt() {
+	let ace = with_stones(Rank::Ace, Suit::Spades);
+	let two = with_stones(Rank::Two, Suit::Hearts);
+	for hide_face_down in [false, true] {
+		assert!(
+			shown(&ace, hide_face_down) == shown(&two, hide_face_down),
+			"the Stone cards show the same (hide_face_down {hide_face_down})"
+		);
+	}
+}
+
+#[test]
+fn the_antes_voucher_shows_once_a_shop_has_shown_it() {
+	let mut game = first_round("VOUCHER");
+	assert!(
+		game.shop.voucher.is_some(),
+		"the run has rolled the ante's voucher"
+	);
+	let voucher = group_offset("scalars") + 43;
+	game.shop.voucher_seen = false;
+	assert!(
+		shown(&game, true).obs[voucher] == 0.0,
+		"not before a shop shows it"
+	);
+	game.shop.voucher_seen = true;
+	assert!(
+		shown(&game, true).obs[voucher] != 0.0,
+		"once a shop has shown it"
+	);
 }
 
 /// Where the observation's rows of the hand cards start, how many they are

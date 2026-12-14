@@ -40,6 +40,11 @@ replayed with `start_reseed: false` keeps the seed of its recording.
 - The `BalatroCoreEnv` observation shows the ante's voucher only once a shop
   has shown it (upstream showed it from the start of the ante, before the
   player can know it), as the learning observation of `Game.encode` does.
+- The `BalatroCoreEnv` observation shows a Stone card without a rank or suit:
+  its rank and suit columns are 0, its chips leave out the rank's, and the
+  deck view sorts it by what it shows (upstream showed the rank and suit it
+  was dealt, which for a Stone card from Marble Joker the player never sees),
+  as `Game.encode` does.
 
 ## Watch it play
 
