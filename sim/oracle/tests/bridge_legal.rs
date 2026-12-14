@@ -8,13 +8,13 @@ use std::path::Path;
 
 use oracle::command::{Command, Start};
 use oracle::difftest::{Checks, Comparison, compare};
-use oracle::policy::Policy;
+use oracle::policy::{Policy, highest_scoring_play};
 use oracle::{Oracle, bell, lua_path};
 use serde_json::Value;
 use sim::actions::Action;
-use sim::data::{Back, BlindKind, Spectral, Tarot};
-use sim::game::{Game, Phase};
-use sim::inject::Consumable;
+use sim::data::{Back, BlindKind, Joker, Spectral, Tarot};
+use sim::game::{Game, Phase, Scratch};
+use sim::inject::{Consumable, Inject};
 use sim::{CardMask, Forced, Stake, num};
 
 /// Loads legal.lua with stand-ins for the two helpers it takes from the
@@ -171,19 +171,9 @@ impl BellRound {
 		round
 	}
 
-	/// Runs `command` in both engines, which must agree on the state after
-	/// it.
+	/// [`run_both`] on this round.
 	fn run(&mut self, command: Command) {
-		command
-			.apply(&mut self.g)
-			.unwrap_or_else(|e| panic!("sim rejected {command:?}: {e}"));
-		let lua = self
-			.o
-			.command_json(&command.to_lua())
-			.expect("the oracle runs the command");
-		if let Comparison::Diverged(m) = compare(&self.g, &lua, Checks::StateOnly) {
-			panic!("engines diverged after {command}: {m}");
-		}
+		run_both(&mut self.g, &mut self.o, command);
 	}
 
 	/// [`run`](Self::run), after which the mod must list the simulator's
@@ -309,4 +299,71 @@ fn bridge_legal_actions_match_the_sim_with_the_held_card_out_of_reach() {
 		round.prepare("{type = 'play', cards = {32, 1}}"),
 		"highlighted: 32 1"
 	);
+}
+
+/// Runs `command` in both engines, which must agree on the state after it.
+fn run_both(g: &mut Game, o: &mut Oracle, command: Command) {
+	command
+		.apply(g)
+		.unwrap_or_else(|e| panic!("sim rejected {command:?}: {e}"));
+	let lua = o
+		.command_json(&command.to_lua())
+		.expect("the oracle runs the command");
+	if let Comparison::Diverged(m) = compare(g, &lua, Checks::StateOnly) {
+		panic!("engines diverged after {command}: {m}");
+	}
+}
+
+/// A shop Ankh with a full joker area can be bought and used at once (the
+/// game takes it and its price, then refuses the use), so the mod lists it.
+#[test]
+#[ignore = "needs the game's lua51.dll; run with --include-ignored"]
+fn bridge_legal_actions_match_the_sim_with_ankh_and_a_full_joker_area() {
+	let start = Start {
+		seed: "LEGALANKH",
+		back: Back::Red,
+		stake: Stake::White,
+	};
+	let mut o = Oracle::require();
+	load_legal(&mut o);
+	let mut g = start.new_game();
+	o.command(&start.to_lua())
+		.expect("the oracle starts the run");
+	for _ in 0..5 {
+		run_both(&mut g, &mut o, Command::Inject(Inject::joker(Joker::Joker)));
+	}
+	run_both(&mut g, &mut o, Command::Act(Action::SelectBlind));
+	let (mut scratch, mut acts) = (Scratch::default(), Vec::new());
+	while g.flow.phase == Phase::Round {
+		g.legal_actions(&mut acts);
+		let plays = acts.iter().filter_map(|a| match *a {
+			Action::Play(m) => Some(m),
+			_ => None,
+		});
+		let (best, _) = highest_scoring_play(&mut scratch, &g, plays)
+			.expect("the simulator scores its legal plays")
+			.expect("a round has a play");
+		run_both(&mut g, &mut o, Command::Act(Action::Play(best)));
+	}
+	assert_eq!(
+		g.flow.phase,
+		Phase::RoundEval,
+		"five jokers win the first round"
+	);
+	run_both(&mut g, &mut o, Command::Act(Action::CashOut));
+	o.exec(
+		"G.shop_jokers:emplace(create_card('Spectral', G.shop_jokers, nil, nil, nil, nil, 'c_ankh'))
+		H.settle()",
+	)
+	.expect("the game puts an Ankh in the shop");
+	let state = o
+		.command_json("H.state()")
+		.expect("the game dumps its state");
+	let g = Game::from_dump(&state).expect("the simulator reads the dump");
+	let ankh = g.areas.shop_jokers.len() - 1;
+	assert!(
+		sim_codes(&g).contains(&format!("buy_use {ankh} 0")),
+		"the simulator offers to buy and use the Ankh"
+	);
+	assert_same_codes(&g, &mut o, "an Ankh put in the shop");
 }

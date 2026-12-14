@@ -638,8 +638,9 @@ fn the_held_cards_close_up_when_a_card_leaves_the_highlight_list() {
 }
 
 /// Cryptid's copies are added to the deck, Familiar's cards are not
-/// (`create_playing_card`): destroying a copy refreshes the debuffs,
-/// destroying one of Familiar's cards does not.
+/// (`create_playing_card`); the engines compare that flag, which decides
+/// whether destroying the card refreshes the debuffs, and then destroy one of
+/// each.
 #[test]
 #[ignore = "needs the game's lua51.dll; run with --include-ignored"]
 fn familiar_cards_are_not_added_to_the_deck() {

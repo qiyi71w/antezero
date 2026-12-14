@@ -102,14 +102,16 @@ local function can_use_with(c, m)
 end
 
 -- Port of consumable_usable in sim/src/actions/check.rs (area-independent parts
--- are inside can_use_consumeable itself).
-local function usable_masks(c)
+-- are inside can_use_consumeable itself). `in_shop`: the card is bought and
+-- used at once, which Ankh's full-area refusal (Card:check_use) comes too late
+-- to stop.
+local function usable_masks(c, in_shop)
   local out = {}
   local key = c.config.center_key
   local fm = forced_mask()
   local max_h = highlight_limits(c)
   local uses_targets = max_h > 0 or key == 'c_aura'
-  local ankh_blocked = key == 'c_ankh' and #G.jokers.cards >= G.jokers.config.card_limit
+  local ankh_blocked = not in_shop and key == 'c_ankh' and #G.jokers.cards >= G.jokers.config.card_limit
   if ankh_blocked then return out end
   if not uses_targets then
     -- (a card forced by The Cerulean Bell does not block these)
@@ -162,7 +164,7 @@ function AZB.legal_codes()
       local afford = not (c.cost > spendable() and c.cost > 0)
       if afford and has_buy_space(c) then add('buy ' .. (i - 1)) end
       if is_consumable(c) and afford then
-        for _, m in ipairs(usable_masks(c)) do add(string.format('buy_use %d %.0f', i - 1, m)) end
+        for _, m in ipairs(usable_masks(c, true)) do add(string.format('buy_use %d %.0f', i - 1, m)) end
       end
     end
     for i, c in ipairs(G.shop_vouchers.cards) do
