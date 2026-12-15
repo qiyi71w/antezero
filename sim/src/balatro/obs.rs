@@ -248,7 +248,7 @@ fn suit_id(suit: Suit) -> u8 {
 
 /// Space for [`write_deck`] to sort the deck in: every card's row, and the
 /// cards' sort keys with the positions of their rows.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct DeckRows {
 	rows: Vec<[f32; CARD_F]>,
 	order: Vec<(u32, usize)>,

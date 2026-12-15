@@ -37,6 +37,16 @@ replayed with `start_reseed: false` keeps the seed of its recording.
   resamples what a player cannot know (`Game.resample_hidden`) in place and
   writes the five arrays again, for hidden-information checks: with
   `obs_hide_face_down` they should not change.
+- `BalatroCoreEnv.reset_game_into(game, obs, sel, mask, specs, hctx,
+  jokers_reordered=False)` starts an episode in a copy of a `Game` at a
+  decision point (another env's `game()`, or one loaded with
+  `Game.load_state`), for search from a rebuilt position; `jokers_reordered`
+  says the last action was a joker reorder, which leaves no second one legal.
+  `BalatroCoreEnv.clone()` (and `copy.copy`) copies an env at the same point
+  of the same episode, which then goes on independently.
+- `Game.last_hand` is the last hand's `(score, chips, mult, blind chips)`,
+  which the `BalatroCoreEnv` observation shows. A state dump does not hold
+  them, so `Game.load_state` leaves them 0; set them to what the player saw.
 - The `BalatroCoreEnv` observation shows the ante's voucher only once a shop
   has shown it (upstream showed it from the start of the ante, before the
   player can know it), as the learning observation of `Game.encode` does.

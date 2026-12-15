@@ -249,6 +249,33 @@ impl Game {
 		self.g.run_won()
 	}
 
+	/// The last hand played: its score, chips and mult, and the chips of
+	/// the blind it was played against, as `(score, chips, mult, blind)`.
+	/// `BalatroCoreEnv`'s observation shows them (the round context). A
+	/// state dump does not hold them, so `load_state` leaves them 0; set
+	/// them to what the player saw.
+	#[getter]
+	fn last_hand(&self) -> (f64, f64, f64, f64) {
+		let r = &self.g.run;
+		(
+			r.last_hand_score,
+			r.last_hand_chips,
+			r.last_hand_mult,
+			r.last_hand_blind,
+		)
+	}
+
+	#[setter]
+	fn set_last_hand(&mut self, hand: (f64, f64, f64, f64)) {
+		let r = &mut self.g.run;
+		(
+			r.last_hand_score,
+			r.last_hand_chips,
+			r.last_hand_mult,
+			r.last_hand_blind,
+		) = hand;
+	}
+
 	/// The shaping potential `w_blind * run position in blinds + w_score *
 	/// round progress` used by `VecEnv` (also at terminal states, unless
 	/// `terminal_phi=False`).

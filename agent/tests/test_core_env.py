@@ -80,6 +80,30 @@ def test_resampling_the_hidden_state_keeps_what_the_env_shows_and_a_game_copy_is
     assert json.loads(env.game().state_json())["deck"] != json.loads(dump)["deck"]
 
 
+def test_an_env_started_in_a_loaded_game_shows_the_same_once_the_last_hand_is_set_and_a_clone_goes_on_alone():
+    env = az.BalatroCoreEnv(obs_hide_face_down=True)
+    shown = core_env_arrays()
+    env.reset_into(None, "REBUILT", *shown)
+    for action, cards in [(SELECT_BLIND, []), (PLAY, [0, 1])]:
+        assert not env.step_into(action, cards, *shown)["illegal"]
+    played = env.game()
+    assert played.last_hand[0] > 0
+
+    loaded = az.Game("OTHER")
+    loaded.load_state(played.state_json())
+    assert loaded.last_hand == (0.0, 0.0, 0.0, 0.0)
+    rebuilt, again = az.BalatroCoreEnv(obs_hide_face_down=True), core_env_arrays()
+    rebuilt.reset_game_into(loaded, *again)
+    assert not np.array_equal(again[0], shown[0]), "the round context shows the last hand"
+    loaded.last_hand = played.last_hand
+    rebuilt.reset_game_into(loaded, *again)
+    assert all(np.array_equal(a, b) for a, b in zip(shown, again))
+
+    twin, twin_arrays = rebuilt.clone(), core_env_arrays()
+    assert not twin.step_into(DISCARD, [0], *twin_arrays)["illegal"]
+    assert rebuilt.game().state_json() == loaded.state_json() != twin.game().state_json()
+
+
 def test_the_balatro_core_env_runs_a_seeded_game():
     assert GROUPS and OBS_SIZE > 0
     assert len(az.balatro_hands()) == 12

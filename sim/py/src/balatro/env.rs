@@ -285,6 +285,50 @@ impl PyBalatroEnv {
 		Game::from(self.env.game().clone())
 	}
 
+	/// Starts an episode in a copy of `game`, a game at a decision point
+	/// (another environment's `game()`, or one loaded with
+	/// `Game.load_state`), and writes the five arrays, as `reset_into`
+	/// does. The options stay this environment's. `jokers_reordered` is
+	/// whether the jokers were reordered since the last other action, which
+	/// leaves no further reorder legal (action 140) until another action.
+	/// The episode's steps and rewards count from here, and `script` is
+	/// `""`: no script replays to such a game. Raises `ValueError`, and
+	/// starts nothing, for an array of the wrong shape or not C-contiguous.
+	#[pyo3(signature = (game, obs, sel, mask, specs, hctx, *, jokers_reordered = false))]
+	#[expect(
+		clippy::too_many_arguments,
+		reason = "one Python call passes the game and the five output arrays"
+	)]
+	fn reset_game_into<'py>(
+		&mut self, py: Python<'py>, game: &Bound<'py, Game>, obs: &Bound<'py, PyArrayDyn<f32>>,
+		sel: &Bound<'py, PyArrayDyn<f32>>, mask: &Bound<'py, PyArrayDyn<u8>>,
+		specs: &Bound<'py, PyArrayDyn<i32>>, hctx: &Bound<'py, PyArrayDyn<i32>>,
+		jokers_reordered: bool,
+	) -> PyResult<()> {
+		let mut out = Outputs::borrow(py, &[], obs, sel, mask, specs, hctx)?;
+		let buffers = out.buffers()?;
+		self.env.reset_to(&game.borrow().g, jokers_reordered);
+		buffers.write(&mut self.env);
+		Ok(())
+	}
+
+	/// A copy of this environment: the same episode at the same point (the
+	/// game, the steps and the rewards so far, the options and the start
+	/// pool) that goes on independently of this one.
+	fn clone(&self) -> PyBalatroEnv {
+		PyBalatroEnv {
+			env: self.env.clone(),
+		}
+	}
+
+	fn __copy__(&self) -> PyBalatroEnv {
+		self.clone()
+	}
+
+	fn __deepcopy__(&self, _memo: &Bound<'_, PyAny>) -> PyBalatroEnv {
+		self.clone()
+	}
+
 	/// Sets the deck and the stake of the new runs that later resets start.
 	/// Raises `ValueError`, and changes neither, if one of them is unknown.
 	fn set_deck(&mut self, deck: &str, stake: u8) -> PyResult<()> {

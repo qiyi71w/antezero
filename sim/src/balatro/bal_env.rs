@@ -23,7 +23,11 @@ use crate::game::{Game, Phase, State};
 use crate::{Stake, num};
 
 /// One environment: a game, and the rewards and the episode around it.
-#[derive(Debug)]
+///
+/// A clone is the same episode at the same point, game, steps and rewards
+/// included, that goes on independently: what a search steps from a
+/// position it must not change.
+#[derive(Clone, Debug)]
 pub struct BalEnv {
 	cfg: BalConfig,
 	g: Game,
@@ -44,7 +48,7 @@ pub struct BalEnv {
 }
 
 /// Where resets start, see [`BalEnv::set_start`].
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Start {
 	point: Arc<StartPoint>,
 	reseed: bool,
@@ -132,12 +136,7 @@ impl BalEnv {
 			self.g = Game::new_run(seed, self.cfg.back, self.cfg.stake);
 			self.episode_start = None;
 		}
-		self.g.set_tracing(false);
-		self.g.setup.endless = self.cfg.endless();
-		self.steps = 0;
 		self.endless = self.start.is_some() && self.g.run_won() && self.cfg.endless();
-		self.jokers_reordered = false;
-		self.rewards.start(&self.g.areas);
 		if let Some(start) = &self.start {
 			self.recorder.start_from(&start.point.script);
 			if start.reseed {
@@ -150,6 +149,34 @@ impl BalEnv {
 				stake: self.cfg.stake,
 			});
 		}
+		self.begin_episode(false);
+	}
+
+	/// Starts an episode in a copy of `game`, a game at a decision point:
+	/// another environment's [`game`](Self::game), or one read from a state
+	/// dump ([`Game::from_dump`]). The options stay this environment's.
+	/// `jokers_reordered` is whether the jokers were reordered since the
+	/// last other action, which leaves no further reorder legal until
+	/// another action is taken. The environment then takes the steps that
+	/// need no decision, as [`reset`](Self::reset) does; the episode's steps
+	/// and rewards count from here, and [`script`](Self::script) is empty,
+	/// since no script replays to such a game.
+	pub fn reset_to(&mut self, game: &Game, jokers_reordered: bool) {
+		self.g.clone_from(game);
+		self.episode_start = None;
+		self.recorder.start_from("");
+		self.endless = self.g.run_won() && self.cfg.endless();
+		self.begin_episode(jokers_reordered);
+	}
+
+	/// The common start of an episode whose game, script and Endless Mode
+	/// flag are in place.
+	fn begin_episode(&mut self, jokers_reordered: bool) {
+		self.g.set_tracing(false);
+		self.g.setup.endless = self.cfg.endless();
+		self.steps = 0;
+		self.jokers_reordered = jokers_reordered;
+		self.rewards.start(&self.g.areas);
 		let mut unused = BalStepInfo::default();
 		self.auto_advance(&mut unused);
 		self.show_forced_cards();

@@ -6,9 +6,9 @@ use std::mem;
 use std::sync::Arc;
 
 use sim::balatro::{
-	ACT_DISCARD, ACT_PLAY, ACT_PLAY_HAND, ACT_SELECT_BLIND, BalConfig, BalEnv, HCTX_FORCED, HS_CTX,
-	N_ACTIONS, N_SEL_VERBS, OBS_GROUPS, OBS_SIZE, SEL_F, SPEC_WIDTH, SelSpec, StartPoint,
-	deck_metrics, sel_verb_index,
+	ACT_DISCARD, ACT_PLAY, ACT_PLAY_HAND, ACT_REORDER_JOKERS, ACT_SELECT_BLIND, BalConfig, BalEnv,
+	HCTX_FORCED, HS_CTX, N_ACTIONS, N_SEL_VERBS, OBS_GROUPS, OBS_SIZE, SEL_F, SPEC_WIDTH, SelSpec,
+	StartPoint, deck_metrics, sel_verb_index,
 };
 use sim::data::{Back, BlindKind, Enhancement, HandType, Joker, Rank, Seal, Suit};
 use sim::hand_eval::{self, EvalFlags};
@@ -264,6 +264,80 @@ fn resampling_the_hidden_state_deals_the_unseen_cards_anew_and_shows_the_same() 
 		"the draw pile and the face-down cards are dealt anew"
 	);
 	assert!(see(&mut env) == shown_before, "the env shows the same");
+}
+
+fn hidden() -> BalConfig {
+	BalConfig {
+		hide_face_down: true,
+		..BalConfig::default()
+	}
+}
+
+/// Takes `action` with `cards`, which must be legal.
+fn take(env: &mut BalEnv, action: usize, cards: &[i32]) {
+	let info = env.step_select(num::id(action), cards);
+	assert!(!info.illegal, "action {action} with {cards:?}");
+}
+
+#[test]
+fn an_env_started_in_another_envs_game_shows_and_plays_the_same() {
+	let mut env = BalEnv::try_new(hidden()).expect("the options are valid");
+	env.reset("RESETTO");
+	take(&mut env, ACT_SELECT_BLIND, &[]);
+	take(&mut env, ACT_PLAY, &[0, 1]);
+	take(&mut env, ACT_DISCARD, &[0]);
+	let mut copy = BalEnv::try_new(hidden()).expect("the options are valid");
+	copy.reset_to(env.game(), false);
+	assert!(
+		see(&mut copy) == see(&mut env),
+		"the copy shows the same, the last hand's score included"
+	);
+	for (action, cards) in [(ACT_PLAY, &[2, 3][..]), (ACT_DISCARD, &[0, 1][..])] {
+		take(&mut env, action, cards);
+		take(&mut copy, action, cards);
+		assert!(see(&mut copy) == see(&mut env), "after action {action}");
+	}
+}
+
+#[test]
+fn an_env_started_after_a_joker_reorder_allows_no_second_one() {
+	let game = round_with(&[Joker::Joker, Joker::Jolly], &[
+		(Rank::Two, Suit::Hearts),
+		(Rank::Nine, Suit::Clubs),
+	]);
+	let mut env = env_at(game, hidden());
+	assert_ne!(see(&mut env).mask[ACT_REORDER_JOKERS], 0);
+	take(&mut env, ACT_REORDER_JOKERS, &[1, 0]);
+	for reordered in [true, false] {
+		let mut copy = BalEnv::try_new(hidden()).expect("the options are valid");
+		copy.reset_to(env.game(), reordered);
+		assert_eq!(
+			see(&mut copy).mask[ACT_REORDER_JOKERS] == 0,
+			reordered,
+			"a reorder is legal unless the last action was one"
+		);
+	}
+	let mut copy = BalEnv::try_new(hidden()).expect("the options are valid");
+	copy.reset_to(env.game(), true);
+	assert!(see(&mut copy) == see(&mut env));
+}
+
+#[test]
+fn a_cloned_env_goes_on_without_changing_the_original() {
+	let mut env = BalEnv::try_new(hidden()).expect("the options are valid");
+	env.reset("CLONED");
+	take(&mut env, ACT_SELECT_BLIND, &[]);
+	let before = see(&mut env);
+	let mut twin = env.clone();
+	assert!(see(&mut twin) == before);
+	take(&mut twin, ACT_PLAY, &[0, 1, 2]);
+	assert!(see(&mut twin) != before, "the clone played a hand");
+	assert!(see(&mut env) == before, "the original did not");
+	take(&mut env, ACT_PLAY, &[0, 1, 2]);
+	assert!(
+		see(&mut env) == see(&mut twin),
+		"the same action plays the same"
+	);
 }
 
 /// A first round with a Stone card of `rank` and `suit` in the hand and one
