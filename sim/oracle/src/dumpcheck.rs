@@ -20,12 +20,11 @@ use std::fmt::{self, Debug};
 use std::path::Path;
 
 use serde_json::{Map, Value};
+use sim::CardLike;
 use sim::actions::ActionError;
-use sim::data::Booster;
 use sim::dump::DumpError;
-use sim::game::{Areas, Flow, Game, PackSlot, Phase, State};
+use sim::game::{Areas, Flow, Game, Phase, State};
 use sim::rng::Xorshift;
-use sim::{CardLike, Kind};
 
 use crate::canon::{self, Diff};
 use crate::command::Command;
@@ -425,12 +424,12 @@ impl Check<'_> {
 				.or_default() += 1;
 			return Ok(());
 		}
-		let (mut a, mut b) = (first_variants(&imp), first_variants(&self.g));
-		let parts = part_diffs(&a, &b);
+		let mut b = self.g.clone();
+		let parts = part_diffs(&imp, &b);
 		if !parts.is_empty() {
 			return Err(failure(&self.history, step, Problem::ImportParts(parts)));
 		}
-		if obs_fingerprint(&mut a) != obs_fingerprint(&mut b) {
+		if obs_fingerprint(&mut imp) != obs_fingerprint(&mut b) {
 			return Err(failure(&self.history, step, Problem::ImportObs));
 		}
 		*self
@@ -494,28 +493,6 @@ fn writer_diffs(ours: &Value, theirs: &Value) -> Vec<String> {
 		.filter(|k| !own(k) && ours.get(*k) != theirs.get(*k))
 		.cloned()
 		.collect()
-}
-
-/// A copy of `g` whose first shop's Buffoon Pack is the first of its two
-/// art variants: the game picks the variant with the unseeded `math.random`,
-/// the simulator always deals the first.
-fn first_variants(g: &Game) -> Game {
-	let mut g = g.clone();
-	// the first shop is the one after the first blind played
-	if g.run.round != 1 {
-		return g;
-	}
-	for c in &mut g.areas.shop_boosters {
-		if c.booster_slot == Some(0) && c.kind == Kind::Booster(Booster::BuffoonNormal2) {
-			c.kind = Kind::Booster(Booster::BuffoonNormal1);
-		}
-	}
-	if let Some(slot @ PackSlot::Offered(Booster::BuffoonNormal2)) =
-		g.shop.booster_slots.first_mut()
-	{
-		*slot = PackSlot::Offered(Booster::BuffoonNormal1);
-	}
-	g
 }
 
 /// Plays one differential game with the test policy and imports the game's

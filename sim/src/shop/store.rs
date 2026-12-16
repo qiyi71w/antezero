@@ -80,6 +80,8 @@ fn shop_populate(g: &mut Game, shop_exists: bool) {
 pub(crate) fn make_shop_card(g: &mut Game, kind: Kind) -> Card {
 	let c = flow::make_card(g, kind);
 	g.events.materialize(1.0);
+	// `start_materialize`'s `juice_up`
+	g.rng.unseeded_draws(1);
 	c
 }
 

@@ -447,6 +447,8 @@ pub(crate) fn create_card(g: &mut Game, spec: NewCard) -> Card {
 	let mut card = flow::make_card(g, kind);
 	if card.kind.is_consumable() && area != Area::PackCards {
 		g.events.materialize(1.0);
+		// `start_materialize`'s `juice_up`
+		g.rng.unseeded_draws(1);
 	}
 	// A joker set always gives a joker, and a forced or soul card takes the
 	// set of its kind (`_type = center.set`).
@@ -614,9 +616,14 @@ pub(crate) fn roll_tag(run: &Run, history: &History, rng: &mut PseudoRandom) -> 
 pub(crate) fn roll_pack(run: &Run, shop: &mut Shop, rng: &mut PseudoRandom) -> Booster {
 	if !shop.first_buffoon {
 		shop.first_buffoon = true;
-		// `math.random(1, 2)` on the unseeded global generator; both
+		// `math.random(1, 2)` on the global generator, unseeded: as the
+		// shop's last seeded draw and the cards made since left it. Both
 		// variants are identical apart from art.
-		return Booster::BuffoonNormal1;
+		return if rng.unseeded_range(1.0, 2.0) == 1.0 {
+			Booster::BuffoonNormal1
+		} else {
+			Booster::BuffoonNormal2
+		};
 	}
 	let mut cume = 0.0;
 	for &b in &ALL_BOOSTERS {

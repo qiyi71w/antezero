@@ -55,6 +55,13 @@ replayed with `start_reseed: false` keeps the seed of its recording.
   deck view sorts it by what it shows (upstream showed the rank and suit it
   was dealt, which for a Stone card from Marble Joker the player never sees),
   as `Game.encode` does.
+- The first shop's Buffoon Pack comes in the art variant the unmodified game
+  deals (`p_buffoon_normal_1` or `_2`; upstream always dealt `_1`). The game
+  picks it with an unseeded `math.random(1, 2)`; the simulator follows Lua's
+  global generator from the shop's last seeded draw through the cards made
+  since, which moves none of the seeded streams. A mod that changes those
+  unseeded draws changes the variant: with Steamodded, whose `Card:init`
+  makes none, the game deals the other one in about half the first shops.
 
 ## Watch it play
 

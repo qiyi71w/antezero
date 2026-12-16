@@ -204,6 +204,8 @@ pub(crate) fn make_card(g: &mut Game, kind: Kind) -> Card {
 		&mut g.rng,
 		&mut c,
 	);
+	// its discard position
+	g.rng.unseeded_draws(3);
 	Pricing::new(g.shop.discount_percent, &g.areas.jokers).set_cost(&mut c, None);
 	c
 }

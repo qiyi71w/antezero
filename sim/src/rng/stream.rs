@@ -208,6 +208,13 @@ pub struct PseudoRandom {
 	slots: Vec<Slot>,
 	/// Number of `pseudoseed` calls so far (any random draw).
 	draws: u64,
+	/// Lua's global `math.random` generator, as the last seeded draw
+	/// ([`random`](Self::random), [`random_range`](Self::random_range),
+	/// [`element`](Self::element)) left it and the unseeded draws the
+	/// simulator makes since ([`unseeded_draws`](Self::unseeded_draws)).
+	/// The game draws from it without a seed in a few places; no stream
+	/// depends on it.
+	global: LuaRandom,
 	pub(crate) trace: Trace,
 }
 
@@ -227,6 +234,7 @@ impl Clone for PseudoRandom {
 			len,
 			slots,
 			draws,
+			global,
 			trace,
 		} = self;
 		*seed = source.seed;
@@ -234,6 +242,7 @@ impl Clone for PseudoRandom {
 		*len = source.len;
 		slots.clone_from(&source.slots);
 		*draws = source.draws;
+		*global = source.global;
 		trace.clone_from(&source.trace);
 	}
 }
@@ -253,6 +262,7 @@ impl PseudoRandom {
 			len: 0,
 			slots: vec![Slot::EMPTY; 256],
 			draws: 0,
+			global: LuaRandom::new(0.0),
 			trace: Trace::default(),
 		}
 	}
@@ -410,16 +420,25 @@ impl PseudoRandom {
 		self.seed_for(&Key::new_with(key))
 	}
 
+	/// `math.randomseed` with the stream `key`'s next seed: the generator
+	/// the game's seeded helpers draw from, which they leave as the global
+	/// one (see [`unseeded_draws`](Self::unseeded_draws)).
+	#[inline]
+	fn reseed_global(&mut self, key: &Key) -> &mut LuaRandom {
+		self.global = LuaRandom::new(self.seed_for(key));
+		&mut self.global
+	}
+
 	/// `pseudorandom(key)` → float in `[0, 1)`.
 	#[inline]
 	pub fn random(&mut self, key: &Key) -> f64 {
-		LuaRandom::new(self.seed_for(key)).random()
+		self.reseed_global(key).random()
 	}
 
 	/// `pseudorandom(key, min, max)`.
 	#[inline]
 	pub fn random_range(&mut self, key: &Key, min: f64, max: f64) -> f64 {
-		LuaRandom::new(self.seed_for(key)).random_range(min, max)
+		self.reseed_global(key).random_range(min, max)
 	}
 
 	/// `pseudorandom_element` over a list already ordered the way the game
@@ -431,7 +450,7 @@ impl PseudoRandom {
 	#[inline]
 	pub fn element(&mut self, key: &Key, len: usize) -> usize {
 		assert!(len > 0, "pseudorandom_element of an empty list");
-		LuaRandom::new(self.seed_for(key)).index(len)
+		self.reseed_global(key).index(len)
 	}
 
 	/// [`PseudoRandom::element`] with the key given as a string.
@@ -442,6 +461,22 @@ impl PseudoRandom {
 	#[inline]
 	pub fn element_str(&mut self, key: &str, len: usize) -> usize {
 		self.element(&Key::new_with(key), len)
+	}
+
+	/// `n` unseeded `math.random()` calls on the global generator, as the
+	/// game makes when it creates a card (`Card:init`'s discard position,
+	/// three) or materializes one (`juice_up`, one). They move no stream.
+	#[inline]
+	pub(crate) fn unseeded_draws(&mut self, n: usize) {
+		for _ in 0..n {
+			self.global.random();
+		}
+	}
+
+	/// An unseeded `math.random(min, max)` on the global generator.
+	#[inline]
+	pub(crate) fn unseeded_range(&mut self, min: f64, max: f64) -> f64 {
+		self.global.random_range(min, max)
 	}
 }
 
