@@ -245,6 +245,51 @@ fn a_game_recorded_from_a_start_point_replays_to_the_live_game() {
 	}
 }
 
+/// Takes a random legal decision of `env`; returns whether the run is over.
+fn step_randomly(env: &mut BalEnv, rng: &mut Xorshift) -> bool {
+	let mut obs = vec![0.0; OBS_SIZE];
+	let (mut sel, mut hctx) = ([0.0; SEL_F], [0; HS_CTX]);
+	let (mut mask, mut specs) = ([0; N_ACTIONS], [0; N_SEL_VERBS * SPEC_WIDTH]);
+	env.write_all_obs(&mut obs, &mut sel, &mut mask, &mut specs, &mut hctx);
+	let legal: Vec<usize> = (0..N_ACTIONS).filter(|&a| mask[a] != 0).collect();
+	let action = legal[rng.below(legal.len())];
+	let cards = sel_verb_index(action).map_or_else(Vec::new, |v| picks(env, v, &specs, rng));
+	let info = env.step_select(num::id(action), &cards);
+	assert!(!info.illegal, "action {action} with {cards:?}");
+	info.terminated || info.truncated
+}
+
+#[test]
+fn an_env_started_in_a_given_game_records_nothing_until_the_next_reset() {
+	let mut env = recording_env();
+	env.reset_index(2);
+	let mut rng = Xorshift::new(WALK_SEED ^ 2);
+	let (_, game) = play(&mut env, &mut rng, 12)
+		.pop()
+		.expect("a played decision");
+	assert!(!game.is_terminal(), "the walk stops inside the run");
+
+	env.reset_to(&game, false);
+	assert_eq!(env.script(), "", "no script replays to the given game");
+	let mut twin = env.clone();
+	for (env, what) in [(&mut env, "the env"), (&mut twin, "its clone")] {
+		for _ in 0..6 {
+			let over = step_randomly(env, &mut rng);
+			assert_eq!(env.script(), "", "a step of {what} records nothing");
+			if over {
+				break;
+			}
+		}
+	}
+
+	env.reset("AGAIN");
+	assert_eq!(env.script(), "seed AGAIN deck b_red stake 1\n");
+	let mut live = vec![(0, env.game().clone())];
+	live.extend(play(&mut env, &mut rng, 40));
+	assert!(live.len() > 3, "the next run is played");
+	assert_replays(env.script(), &live);
+}
+
 fn script(lines: &[&str]) -> String {
 	format!("seed TEST deck b_red stake 1\n{}\n", lines.join("\n"))
 }

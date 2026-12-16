@@ -291,9 +291,10 @@ impl PyBalatroEnv {
 	/// does. The options stay this environment's. `jokers_reordered` is
 	/// whether the jokers were reordered since the last other action, which
 	/// leaves no further reorder legal (action 140) until another action.
-	/// The episode's steps and rewards count from here, and `script` is
-	/// `""`: no script replays to such a game. Raises `ValueError`, and
-	/// starts nothing, for an array of the wrong shape or not C-contiguous.
+	/// The episode's steps and rewards count from here, and `script` stays
+	/// `""` until the next `reset_into` (in a clone too): no script replays
+	/// to such a game. Raises `ValueError`, and starts nothing, for an
+	/// array of the wrong shape or not C-contiguous.
 	#[pyo3(signature = (game, obs, sel, mask, specs, hctx, *, jokers_reordered = false))]
 	#[expect(
 		clippy::too_many_arguments,

@@ -159,12 +159,13 @@ impl BalEnv {
 	/// last other action, which leaves no further reorder legal until
 	/// another action is taken. The environment then takes the steps that
 	/// need no decision, as [`reset`](Self::reset) does; the episode's steps
-	/// and rewards count from here, and [`script`](Self::script) is empty,
-	/// since no script replays to such a game.
+	/// and rewards count from here. No script replays to such a game, so
+	/// [`script`](Self::script) stays empty for the rest of the episode,
+	/// and a clone's too; the next [`reset`](Self::reset) records again.
 	pub fn reset_to(&mut self, game: &Game, jokers_reordered: bool) {
 		self.g.clone_from(game);
 		self.episode_start = None;
-		self.recorder.start_from("");
+		self.recorder.start_unscripted();
 		self.endless = self.g.run_won() && self.cfg.endless();
 		self.begin_episode(jokers_reordered);
 	}

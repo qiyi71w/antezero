@@ -354,6 +354,9 @@ impl<'a> Step<'a> {
 #[derive(Clone, Debug)]
 pub(super) struct Recorder {
 	on: bool,
+	/// Whether this episode is written: recording is on and it started
+	/// from a script.
+	writing: bool,
 	text: String,
 }
 
@@ -361,6 +364,7 @@ impl Recorder {
 	pub(super) fn new(on: bool) -> Recorder {
 		Recorder {
 			on,
+			writing: on,
 			text: String::new(),
 		}
 	}
@@ -368,6 +372,7 @@ impl Recorder {
 	/// Starts the script of a new run.
 	pub(super) fn start_run(&mut self, header: &Header<'_>) {
 		self.text.clear();
+		self.writing = self.on;
 		if self.on {
 			writeln!(self.text, "{header}").expect("a String takes every write");
 		}
@@ -376,13 +381,21 @@ impl Recorder {
 	/// Starts from `script`, the script of a start point.
 	pub(super) fn start_from(&mut self, script: &str) {
 		self.text.clear();
+		self.writing = self.on;
 		if self.on {
 			self.text.push_str(script);
 		}
 	}
 
+	/// Starts an episode that no script replays to: it stays unwritten
+	/// until the next start.
+	pub(super) fn start_unscripted(&mut self) {
+		self.text.clear();
+		self.writing = false;
+	}
+
 	pub(super) fn push(&mut self, step: Step<'_>) {
-		if self.on {
+		if self.writing {
 			writeln!(self.text, "{step}").expect("a String takes every write");
 		}
 	}
